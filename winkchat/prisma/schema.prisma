@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  token        String   @unique @default(cuid())
+  name         String
+  avatarColor  String   @default("#07C160")
+  bio          String   @default("")
+  lastSeenAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sentRequests     Friendship[]        @relation("Requester")
+  receivedRequests Friendship[]        @relation("Addressee")
+  memberships      ConversationMember[]
+  messages         Message[]
+  moments          Moment[]
+  momentLikes      MomentLike[]
+  momentComments   MomentComment[]     @relation("MomentCommentAuthor")
+  notifications    Notification[]
+}
+
+model Friendship {
+  id          String   @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      String   @default("pending") // pending | accepted | rejected
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requester User @relation("Requester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("Addressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
+}
+
+model Conversation {
+  id               String   @id @default(cuid())
+  type             String // single | group
+  name             String? // group only
+  groupAvatarColor String?
+  lastMessageAt    DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  members  ConversationMember[]
+  messages Message[]
+}
+
+model ConversationMember {
+  id                String    @id @default(cuid())
+  conversationId    String
+  userId            String
+  role              String    @default("member") // owner | member
+  lastReadMessageId String?
+  joinedAt          DateTime  @default(now())
+
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadMessage Message?     @relation("LastReadMessage", fields: [lastReadMessageId], references: [id], onDelete: SetNull)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@index([conversationId, lastReadMessageId])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  type           String   @default("text") // text | image | emoji | system
+  content        String   @default("")
+  images         String? // JSON string: string[]
+  clientMsgId    String?
+  createdAt      DateTime @default(now())
+
+  conversation Conversation          @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User?                 @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  readBy       ConversationMember[]  @relation("LastReadMessage")
+
+  @@unique([senderId, clientMsgId])
+  @@index([conversationId, createdAt])
+}
+
+model Moment {
+  id        String   @id @default(cuid())
+  authorId  String
+  content   String   @default("")
+  images    String   @default("[]") // JSON string: string[]
+  createdAt DateTime @default(now())
+
+  author   User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes    MomentLike[]
+  comments MomentComment[] @relation("MomentComments")
+
+  @@index([createdAt])
+  @@index([authorId, createdAt])
+}
+
+model MomentLike {
+  id        String   @id @default(cuid())
+  momentId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  moment Moment @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([momentId, userId])
+  @@index([momentId])
+}
+
+model MomentComment {
+  id        String    @id @default(cuid())
+  momentId  String
+  authorId  String
+  parentId  String?
+  content   String
+  createdAt DateTime  @default(now())
+
+  moment   Moment         @relation("MomentComments", fields: [momentId], references: [id], onDelete: Cascade)
+  author   User           @relation("MomentCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  parent   MomentComment? @relation("MomentCommentParent", fields: [parentId], references: [id], onDelete: Cascade)
+  children MomentComment[] @relation("MomentCommentParent")
+
+  @@index([momentId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String // friend_request | friend_accept | moment_like | moment_comment | added_to_group
+  payload   String // JSON string
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+}
