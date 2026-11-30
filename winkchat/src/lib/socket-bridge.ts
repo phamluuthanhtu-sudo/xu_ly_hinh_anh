@@ -1,11 +1,11 @@
 'use client'
 
 /**
- * Socket bridge: kết nối auth state với vòng đời socket và
- * chuyển tiếp mọi server event vào zustand stores. Gọi 1 lần từ app root.
+ * Socket bridge: connects auth state to the socket lifecycle and wires
+ * all server events into the zustand stores. Called once from the app root.
  */
 import { useEffect } from 'react'
-import { connectSocket, disconnectSocket, onServerEvent } from '@/lib/socket'
+import { connectSocket, disconnectSocket, onServerEvent, getSocket } from '@/lib/socket'
 import { useAuthStore } from '@/store/auth'
 import { useChatStore } from '@/store/chat'
 import { useNotificationsStore } from '@/store/notifications'
@@ -42,7 +42,7 @@ export function useSocketBridge() {
     })
 
     onServerEvent(socket, 'read', ({ conversationId, userId: uid, lastReadMessageId }) => {
-      // Reserved cho read receipts tương lai
+      // handled implicitly via store state; kept for future read receipts
       void conversationId
       void uid
       void lastReadMessageId
@@ -50,6 +50,7 @@ export function useSocketBridge() {
 
     onServerEvent(socket, 'notification', (n) => {
       useNotificationsStore.getState().receive({ ...n, read: false })
+      // Refresh relevant stores based on notification type
       if (n.type === 'friend_request' || n.type === 'friend_accept') {
         useContactsStore.getState().fetchRequests()
         useContactsStore.getState().fetchFriends()
@@ -76,10 +77,11 @@ export function useSocketBridge() {
     })
 
     const onConnect = () => {
-      // Re-sync sau khi reconnect
+      // Re-sync after reconnect (rooms are re-joined server-side via middleware)
       useChatStore.getState().fetchConversations()
       const activeId = useChatStore.getState().activeId
       if (activeId) {
+        // Refetch active conversation messages to fill any gap
         useChatStore.setState((s) => {
           const next = { ...s.messagesByConv }
           delete next[activeId]
@@ -91,7 +93,7 @@ export function useSocketBridge() {
     socket.on('connect', onConnect)
 
     const onConnectError = (err: Error) => {
-      // Token hết hạn (đăng nhập nơi khác) -> logout
+      // Token became invalid (e.g. logged in elsewhere) -> logout
       if (err.message === 'invalid token' || err.message === 'auth failed') {
         useAuthStore.getState().reset()
       }

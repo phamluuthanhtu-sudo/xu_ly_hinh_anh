@@ -1,7 +1,5 @@
-'use client'
-
 import { create } from 'zustand'
-import { api, setToken, clearToken } from '@/lib/api'
+import { api, setToken, clearToken, getToken } from '@/lib/api'
 import type { Me } from '@/lib/types'
 
 interface AuthState {
@@ -9,8 +7,8 @@ interface AuthState {
   status: 'loading' | 'authed' | 'guest'
   error: string | null
   init: () => Promise<void>
-  login: (username: string, password: string) => Promise<void>
-  register: (username: string, password: string, name: string) => Promise<void>
+  login: (identifier: string, password: string) => Promise<void>
+  register: (identifier: string, password: string, name: string) => Promise<void>
   logout: () => Promise<void>
   updateProfile: (data: { name?: string; bio?: string; avatarColor?: string }) => Promise<void>
   reset: () => void
@@ -23,9 +21,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   init: async () => {
     try {
-      // Luôn kiểm tra với server: session có thể nằm trong httpOnly cookie
-      // kể cả khi localStorage bị xóa. api() cũng đính kèm Bearer token
-      // từ localStorage khi có (credentials: 'include' lo phần cookie).
       const data = await api<{ user: Me }>('/api/auth/me')
       setToken(data.user.token)
       set({ user: data.user, status: 'authed' })
@@ -35,19 +30,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  login: async (username, password) => {
+  login: async (identifier, password) => {
     const data = await api<{ user: Me }>('/api/auth/login', {
       method: 'POST',
-      body: { username, password },
+      body: { identifier, password },
     })
     setToken(data.user.token)
     set({ user: data.user, status: 'authed', error: null })
   },
 
-  register: async (username, password, name) => {
+  register: async (identifier, password, name) => {
     const data = await api<{ user: Me }>('/api/auth/register', {
       method: 'POST',
-      body: { username, password, name: name || undefined },
+      body: { identifier, password, name: name || undefined },
     })
     setToken(data.user.token)
     set({ user: data.user, status: 'authed', error: null })

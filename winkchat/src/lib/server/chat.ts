@@ -108,7 +108,7 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
         }
       }
 
-      // Unread: tin nhắn mới hơn điểm đã đọc
+      // Unread: messages newer than my last read point
       let unread = 0
       const lastReadAt = membership.lastReadMessage?.createdAt
       if (lastReadAt) {

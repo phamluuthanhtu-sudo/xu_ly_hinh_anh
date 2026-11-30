@@ -11,8 +11,7 @@ export function getSocket(): Socket | null {
 
 export function connectSocket(token: string): Socket {
   if (socket) socket.disconnect()
-  // Kết nối qua gateway: query XTransformPort=3003, path mặc định /socket.io
-  socket = io('/?XTransformPort=3003', {
+  socket = io('/', {
     path: '/socket.io',
     transports: ['websocket', 'polling'],
     auth: { token },

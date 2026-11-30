@@ -1,6 +1,9 @@
 export type Me = {
   id: string
   username: string
+  phone: string | null
+  email: string | null
+  qrToken: string
   name: string
   avatarColor: string
   bio: string
