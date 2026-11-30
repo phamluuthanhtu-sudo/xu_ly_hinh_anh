@@ -32,6 +32,9 @@ export function generateToken(): string {
 export type SessionUser = {
   id: string
   username: string
+  phone: string | null
+  email: string | null
+  qrToken: string
   name: string
   avatarColor: string
   bio: string
@@ -41,6 +44,9 @@ export type SessionUser = {
 export function publicUser(user: {
   id: string
   username: string
+  phone?: string | null
+  email?: string | null
+  qrToken?: string
   name: string
   avatarColor: string
   bio?: string
@@ -49,11 +55,54 @@ export function publicUser(user: {
   return {
     id: user.id,
     username: user.username,
+    phone: user.phone ?? null,
+    email: user.email ?? null,
+    qrToken: user.qrToken ?? '',
     name: user.name,
     avatarColor: user.avatarColor,
     bio: user.bio ?? '',
     token: user.token,
   }
+}
+
+// ---------- Identifier helpers: login/register by phone / Gmail / username ----------
+
+export type IdentifierKind = 'phone' | 'email' | 'username'
+export type Identifier = { kind: IdentifierKind; value: string }
+
+/** Normalize a Vietnamese mobile number to 0xxxxxxxxx. Returns null when invalid. */
+export function normalizePhone(input: string): string | null {
+  let s = input.replace(/[\s.\-()]/g, '')
+  if (s.startsWith('+84')) s = '0' + s.slice(3)
+  else if (s.startsWith('84') && s.length === 11) s = '0' + s.slice(2)
+  return /^0(3|5|7|8|9)\d{8}$/.test(s) ? s : null
+}
+
+/** Normalize an email address. Returns null when invalid. */
+export function normalizeEmail(input: string): string | null {
+  const s = input.trim().toLowerCase()
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) && s.length <= 72 ? s : null
+}
+
+/** Classify a login/register identifier as phone, email or username. */
+export function classifyIdentifier(input: string): Identifier | null {
+  const raw = input.trim()
+  if (!raw) return null
+  const phone = normalizePhone(raw)
+  if (phone) return { kind: 'phone', value: phone }
+  const email = normalizeEmail(raw)
+  if (email) return { kind: 'email', value: email }
+  const username = raw.toLowerCase()
+  if (/^[a-z0-9_]{3,20}$/.test(username)) return { kind: 'username', value: username }
+  return null
+}
+
+/** Derive a unique-looking username from an email local part. */
+export function usernameFromEmail(email: string): string {
+  let base = email.split('@')[0].replace(/[^a-z0-9_]/g, '')
+  if (!base || /^[0-9]/.test(base)) base = 'u' + base
+  if (base.length < 3) base = base + 'user'
+  return base.slice(0, 16)
 }
 
 export async function getSessionUser(req: NextRequest) {
@@ -102,8 +151,8 @@ export function clearTokenCookie(res: NextResponse): NextResponse {
   return res
 }
 
-/** Notify socket service để đẩy real-time events cho clients.
- * Nhắm vào room ("user:xxx") hoặc danh sách userIds. */
+/** Notify the socket service so it can push real-time events to clients.
+ * Target either a room ("user:xxx") or a list of userIds. */
 export async function notifySocket(event: string, room: string, payload: unknown): Promise<void>
 export async function notifySocket(event: string, room: string | null, payload: unknown, users?: string[]): Promise<void>
 export async function notifySocket(event: string, room: string | null, payload: unknown, users?: string[]): Promise<void> {
@@ -120,6 +169,6 @@ export async function notifySocket(event: string, room: string | null, payload: 
       console.warn('notifySocket responded', res.status)
     }
   } catch {
-    // Socket service offline không fatal: REST vẫn hoạt động.
+    // Socket service offline is non-fatal: REST still works.
   }
 }

@@ -1,5 +1,5 @@
 'use client'
 
-// Client helpers dùng chung bởi stores.
+// Client-side helpers shared by stores.
 export { api, uploadImage, ApiError } from '@/lib/api'
 export { getSocket } from '@/lib/socket'

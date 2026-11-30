@@ -1,5 +1,16 @@
 const TOKEN_KEY = 'wink_token'
 
+/** Fired when a request hits 401 outside the auth endpoints - means the
+ * session was invalidated (e.g. logged in on another device). */
+const UNAUTHORIZED_EVENT = 'wink:unauthorized'
+
+function handleSessionExpired() {
+  clearToken()
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT))
+  }
+}
+
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null
   return window.localStorage.getItem(TOKEN_KEY)
@@ -47,6 +58,11 @@ export async function api<T = unknown>(
   }
 
   if (!res.ok) {
+    // Session invalidated (token rotated by a newer login, or expired):
+    // log the user out gracefully instead of leaving a broken UI.
+    if (res.status === 401 && !path.startsWith('/api/auth/')) {
+      handleSessionExpired()
+    }
     const message =
       (data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string'
         ? (data as { error: string }).error
@@ -73,6 +89,7 @@ export async function uploadImage(file: File): Promise<string> {
     data = null
   }
   if (!res.ok || !data || typeof data !== 'object' || !('url' in data)) {
+    if (res.status === 401) handleSessionExpired()
     throw new ApiError('Tải ảnh thất bại', res.status)
   }
   return (data as { url: string }).url

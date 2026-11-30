@@ -1,10 +1,10 @@
-/** Format helpers. Tất cả hàm client-safe (tránh hydration mismatch). */
+/** Format helpers. All functions are client-safe (no SSR usage to avoid hydration mismatch). */
 
 export function initials(name: string): string {
   const parts = name
     .trim()
     .split(/\s+/)
-    // Chỉ dùng từ bắt đầu bằng chữ/số (lọc "(Dev)", emoji...)
+    // Only use words that start with a letter or digit (filters "(Dev)", emojis, etc.)
     .filter((p) => /^[a-zA-Z0-9À-ỹ]/.test(p))
   if (parts.length === 0) return '?'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
@@ -13,7 +13,7 @@ export function initials(name: string): string {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** HH:mm cho tin nhắn hôm nay */
+/** HH:mm for today's messages */
 export function formatTime(iso: string): string {
   const d = new Date(iso)
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`
@@ -23,7 +23,7 @@ function isSameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 }
 
-/** Preview danh sách hội thoại: HH:mm hôm nay, "T4" trong tuần, dd/mm còn lại */
+/** Conversation list preview time: HH:mm today, "T4" weekday within this week, dd/mm otherwise */
 export function formatListTime(iso: string): string {
   const d = new Date(iso)
   const now = new Date()
@@ -40,7 +40,7 @@ export function formatListTime(iso: string): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
 }
 
-/** Divider tin nhắn: "Hôm qua", "Thứ tư, 25/11"... */
+/** Message divider: "Hôm qua", "T4, 25/11" etc. */
 export function formatDayDivider(iso: string): string {
   const d = new Date(iso)
   const now = new Date()
@@ -55,7 +55,7 @@ export function formatDayDivider(iso: string): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
 }
 
-/** Feed moments: thời gian tương đối "5 phút trước" */
+/** Moments feed: relative time like "5 phút trước" */
 export function formatRelative(iso: string): string {
   const d = new Date(iso).getTime()
   const diff = Date.now() - d
@@ -75,14 +75,14 @@ export function formatRelative(iso: string): string {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`
 }
 
-/** Trạng thái hoạt động cho chat đơn */
+/** Last seen text for single chats */
 export function formatLastSeen(iso: string): string {
   return `Hoạt động ${formatRelative(iso)}`
 }
 
 export function isEmojiOnly(text: string): boolean {
   if (!text) return false
-  // Heuristic: không có chữ/số và ngắn
+  // Rough heuristic: text has no letters/digits and is short
   const stripped = text.replace(/[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier}\s\u200d\ufe0f]/gu, '')
   return stripped.length === 0 && [...text].length <= 6
 }

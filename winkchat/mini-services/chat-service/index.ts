@@ -110,8 +110,7 @@ const httpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
 })
 
 const io = new IOServer(httpServer, {
-  // Default path '/socket.io' - the gateway routes by XTransformPort query, not path.
-  // (A custom path '/' would make engine.io swallow every HTTP request incl. /notify.)
+  // Default path '/socket.io' - the gateway routes by port, not path.
   cors: { origin: '*', methods: ['GET', 'POST'] },
   pingTimeout: 60000,
   pingInterval: 25000,

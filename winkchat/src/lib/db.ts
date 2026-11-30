@@ -12,7 +12,7 @@ export const db =
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db
 
-// SQLite dùng chung giữa Next.js và socket service: bật WAL + busy timeout.
+// SQLite is shared between Next.js and the socket service: enable WAL + busy timeout.
 try {
   await db.$queryRawUnsafe('PRAGMA journal_mode=WAL;')
   await db.$queryRawUnsafe('PRAGMA busy_timeout=5000;')
