@@ -1,4 +1,4 @@
-/* Seed demo data cho WinkChat. Chạy: bun prisma/seed.ts */
+/* Seed demo data for WinkChat. Run: bun prisma/seed.ts */
 import { randomBytes, scryptSync } from 'crypto'
 import { PrismaClient } from '@prisma/client'
 import sharp from 'sharp'
@@ -49,7 +49,7 @@ async function makeSeedImage(id: string, c1: string, c2: string, label: string):
 async function main() {
   console.log('Seeding WinkChat demo data...')
 
-  // Xóa dữ liệu cũ (chỉ dùng cho demo)
+  // Wipe existing data (demo only)
   await prisma.notification.deleteMany()
   await prisma.message.deleteMany()
   await prisma.conversationMember.deleteMany()
@@ -62,14 +62,14 @@ async function main() {
 
   // ---------- Users ----------
   const userDefs = [
-    { username: 'minhnguyen', name: 'Nguyễn Minh', bio: 'Coffee riêng buồn ☕' },
-    { username: 'thuha', name: 'Thu Hà', bio: 'Sống là để trải nghiệm' },
-    { username: 'quocbao', name: 'Quốc Bảo', bio: 'Code mỗi ngày' },
-    { username: 'linhchi', name: 'Linh Chi', bio: 'Yêu màu hồng 💗' },
-    { username: 'hoangnam', name: 'Hoàng Nam', bio: 'Gym & game' },
-    { username: 'maianh', name: 'Mai Anh', bio: 'Du lịch là đam mê ✈️' },
-    { username: 'vantuan', name: 'Văn Tuấn', bio: 'Âm nhạc là cuộc sống 🎵' },
-    { username: 'phuongvy', name: 'Phương Vy', bio: ' foodie chính hiệu 🍜' },
+    { username: 'minhnguyen', name: 'Nguyễn Minh', bio: 'Coffee riêng buồn ☕', phone: '0901234567', email: 'minhnguyen@gmail.com' },
+    { username: 'thuha', name: 'Thu Hà', bio: 'Sống là để trải nghiệm', phone: '0912345678', email: 'thuha@gmail.com' },
+    { username: 'quocbao', name: 'Quốc Bảo', bio: 'Code mỗi ngày', phone: '0923456789', email: 'quocbao@gmail.com' },
+    { username: 'linhchi', name: 'Linh Chi', bio: 'Yêu màu hồng 💗', phone: '0934567890', email: 'linhchi@gmail.com' },
+    { username: 'hoangnam', name: 'Hoàng Nam', bio: 'Gym & game', phone: '0945678901', email: 'hoangnam@gmail.com' },
+    { username: 'maianh', name: 'Mai Anh', bio: 'Du lịch là đam mê ✈️', phone: '0956789012', email: 'maianh@gmail.com' },
+    { username: 'vantuan', name: 'Văn Tuấn', bio: 'Âm nhạc là cuộc sống 🎵', phone: '0967890123', email: 'vantuan@gmail.com' },
+    { username: 'phuongvy', name: 'Phương Vy', bio: ' foodie chính hiệu 🍜', phone: '0978901234', email: 'phuongvy@gmail.com' },
   ]
 
   const users: Record<string, { id: string; name: string; username: string }> = {}
@@ -77,6 +77,8 @@ async function main() {
     const user = await prisma.user.create({
       data: {
         username: def.username,
+        phone: def.phone,
+        email: def.email,
         passwordHash: hashPassword('123456'),
         name: def.name,
         bio: def.bio,
@@ -108,7 +110,7 @@ async function main() {
       data: { requesterId: users[a].id, addresseeId: users[b].id, status: 'accepted' },
     })
   }
-  // Lời mời chờ để demo inbox
+  // Pending requests for the demo inbox
   await prisma.friendship.create({
     data: { requesterId: users.vantuan.id, addresseeId: users.minhnguyen.id, status: 'pending' },
   })
@@ -128,7 +130,7 @@ async function main() {
   })
   console.log(`Created ${friendPairs.length} friendships + 2 pending requests`)
 
-  // ---------- Ảnh seed ----------
+  // ---------- Seed images ----------
   const img1 = await makeSeedImage('sunset', '#F6D365', '#FDA085', 'Sunset')
   const img2 = await makeSeedImage('ocean', '#43E97B', '#38F9D7', 'Ocean')
   const img3 = await makeSeedImage('mountain', '#A18CD1', '#FBC2EB', 'Mountain')
@@ -161,7 +163,7 @@ async function main() {
       lastMsgIdBySender[m.from] = created.id
       lastAt = created.createdAt
     }
-    // Mặc định: cả hai đọc hết; unreadForA để A unread N tin
+    // Default: mark both as fully read; unreadForA leaves A behind by N messages
     const aMessages = messages.map((m, i) => ({ ...m, i })).filter((m) => m.from !== a)
     const unreadTarget = aMessages[Math.max(0, aMessages.length - unreadForA - 1)]
     const readUpTo = unreadForA > 0 && unreadTarget ? now - mins(unreadTarget.minsAgo) : now
@@ -170,9 +172,10 @@ async function main() {
       const own = messages.filter((m) => m.from === sender)
       let lastReadId: string | null = null
       if (unreadForA > 0 && uid === users[a].id) {
-        // A chỉ đọc đến `readUpTo`
+        // A reads only up to `readUpTo`
         const visible = [...messages].filter((m) => now - mins(m.minsAgo) >= readUpTo)
         const lastVisible = visible[visible.length - 1]
+        // last read message = the latest message at/before that time not authored by A? keep simple: latest visible of any sender
         if (lastVisible) {
           const rec = await prisma.message.findFirst({
             where: { conversationId: conversation.id, createdAt: { lte: new Date(readUpTo) } },
@@ -182,7 +185,7 @@ async function main() {
         }
       } else {
         lastReadId = lastMsgIdBySender[sender] ?? null
-        // B đọc hết tin cuối
+        // For B use latest overall message
         const rec = await prisma.message.findFirst({
           where: { conversationId: conversation.id },
           orderBy: { createdAt: 'desc' },
@@ -265,7 +268,7 @@ async function main() {
     { from: 'thuha', content: 'Woa cuối cùng cũng có group riêng', minsAgo: 498 },
     { from: 'quocbao', type: 'emoji', content: '☕☕☕', minsAgo: 497 },
     { from: 'linhchi', content: 'Quán mới mở ở đường Nguyễn Huệ nghe đồn lắm nè', minsAgo: 300 },
-    { from: 'minhnguyen', type: 'image', content: 'Cửơc sống quán cà phê', images: [img2, img5], minsAgo: 250 },
+    { from: 'minhnguyen', type: 'image', content: 'Cửơng sống quán cà phê', images: [img2, img5], minsAgo: 250 },
     { from: 'thuha', content: 'Đẹp ghê! Cuối tuần mình đi thử nha', minsAgo: 240 },
     { from: 'quocbao', content: 'Cho mình xin địa chỉ với', minsAgo: 90 },
     { from: 'linhchi', content: 'Để tối mình gửi vị trí qua', minsAgo: 85 },
@@ -283,6 +286,7 @@ async function main() {
       },
     })
   }
+  // Mark members as read up to some point (leave a couple unread for demo)
   const groupLastMsg = await prisma.message.findFirst({
     where: { conversationId: group.id },
     orderBy: { createdAt: 'desc' },
@@ -354,6 +358,7 @@ async function main() {
   }
   console.log(`Created ${momentDefs.length} moments with likes & comments`)
 
+  // Notifications for likes/comments on minhnguyen's post
   await prisma.notification.create({
     data: {
       userId: users.minhnguyen.id,
