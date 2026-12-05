@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getSessionUser, unauthorized } from '@/lib/auth'
+import { getSessionUser, unauthorized, badRequest } from '@/lib/auth'
 import { createNotification } from '@/lib/server/chat'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

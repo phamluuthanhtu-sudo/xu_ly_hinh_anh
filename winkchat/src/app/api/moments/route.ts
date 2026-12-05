@@ -9,9 +9,9 @@ export async function GET(req: NextRequest) {
   try {
     const limit = Math.min(Number(req.nextUrl.searchParams.get('limit') ?? 10) || 10, 30)
     const cursor = req.nextUrl.searchParams.get('cursor')
-    const authorId = req.nextUrl.searchParams.get('authorId') // lọc theo tác giả
+    const authorId = req.nextUrl.searchParams.get('authorId') // profile filter
 
-    // Feed = mình + bạn bè đã accept
+    // Feed = self + accepted friends
     const friendships = await db.friendship.findMany({
       where: {
         status: 'accepted',
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    // Nhắc bạn bè refresh feed (không tạo notification DB cho feed)
+    // Tell friends to refresh their feed (no persistent notification for feed posts)
     const friendships = await db.friendship.findMany({
       where: {
         status: 'accepted',

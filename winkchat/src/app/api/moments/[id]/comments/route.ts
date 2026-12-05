@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       include: { author: true, parent: { include: { author: true } } },
     })
 
-    // Thông báo chủ bài (nếu không phải mình)
+    // Notify the moment author (if not me and not replying to myself on own post)
     if (moment.authorId !== me.id) {
       await createNotification(moment.authorId, 'moment_comment', {
         fromUserId: me.id,
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         content: comment.content,
       })
     }
-    // Thông báo tác giả bình luận gốc (reply)
+    // Notify parent comment author (reply), if different from me and moment author
     if (parent && parent.authorId !== me.id && parent.authorId !== moment.authorId) {
       await createNotification(parent.authorId, 'moment_comment', {
         fromUserId: me.id,
