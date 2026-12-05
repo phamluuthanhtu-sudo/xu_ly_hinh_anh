@@ -90,7 +90,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       set({ loadingMessages: false })
     }
 
-    // Xóa badge optimistic + thông báo server
+    // Clear badge optimistically + notify server
     const conv = get().conversations.find((c) => c.id === id)
     if (conv && conv.unread > 0) {
       set((s) => ({ conversations: s.conversations.map((c) => (c.id === id ? { ...c, unread: 0 } : c)) }))
@@ -122,7 +122,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const me = useAuthStore.getState().user
     const nowIso = new Date().toISOString()
 
-    // Tin nhắn optimistic pending
+    // Optimistic pending message
     const pendingMsg: ChatMessage = {
       id: `pending:${clientMsgId}`,
       conversationId: convId,
@@ -173,7 +173,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       },
     )
 
-    // Lưới an toàn: nếu socket chết giữa đường, flip thành failed sau 8s
+    // Ack safety net: if the socket dies mid-flight, flip to failed after 8s
     const ackTimeout = setTimeout(() => {
       const stillPending = (get().messagesByConv[convId] ?? []).some(
         (m) => m.id === `pending:${clientMsgId}`,
@@ -242,7 +242,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
     }
 
-    // Cập nhật preview + unread
+    // Update conversation preview + unread
     set((s) => ({
       conversations: sortConversations(
         s.conversations.map((c) => {
@@ -260,7 +260,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       conversationsLoaded: true,
     }))
 
-    // Tự mark read nếu hội thoại đang mở
+    // Auto mark read if conversation is open
     if (isActive && fromOther) {
       get().markRead(convId)
     }
@@ -336,7 +336,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }),
 }))
 
-// Dọn typing định kỳ (chỉ chạy client)
+// Periodic typing cleanup (client only)
 if (typeof window !== 'undefined') {
   const timer = setInterval(() => {
     useChatStore.getState().pruneTyping()
