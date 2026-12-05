@@ -4,7 +4,7 @@ import { clearTokenCookie, getSessionUser } from '@/lib/auth'
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req)
   if (user) {
-    // Xoay token để token cũ mất hiệu lực
+    // Rotate token so the old one becomes invalid
     try {
       const { randomBytes } = await import('crypto')
       const { db } = await import('@/lib/db')

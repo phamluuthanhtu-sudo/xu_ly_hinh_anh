@@ -11,18 +11,24 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ users: [] })
     }
 
-    // Lấy friendships của tôi để map trạng thái quan hệ
+    // Fetch my friendships to map relationship status
     const myFriendships = await db.friendship.findMany({
       where: { OR: [{ requesterId: me.id }, { addresseeId: me.id }] },
     })
 
+    // Search by name / @username / phone number / email
+    const digits = search.replace(/\D/g, '')
+    const orConditions: Record<string, object>[] = [
+      { username: { contains: search } },
+      { name: { contains: search } },
+      { email: { contains: search } },
+    ]
+    if (digits.length >= 2) orConditions.push({ phone: { contains: digits } })
+
     const users = await db.user.findMany({
       where: {
         id: { not: me.id },
-        OR: [
-          { username: { contains: search } },
-          { name: { contains: search } },
-        ],
+        OR: orConditions,
       },
       take: 20,
       orderBy: { username: 'asc' },
