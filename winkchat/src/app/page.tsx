@@ -15,18 +15,36 @@ import { ContactsView } from '@/components/contacts/ContactsView'
 import { DiscoverView } from '@/components/discover/MomentsFeed'
 import { MeView } from '@/components/me/MeView'
 import { TabBar, type TabKey } from '@/components/shared/TabBar'
+import { UserProfileSheet } from '@/components/contacts/UserProfileSheet'
+import { resolveQrText } from '@/components/shared/QrDialogs'
+import { toast } from 'sonner'
 
 export default function Page() {
   const status = useAuthStore((s) => s.status)
   const user = useAuthStore((s) => s.user)
   const init = useAuthStore((s) => s.init)
 
-  // Hydrate auth một lần duy nhất
+  // One-time auth hydration
   useEffect(() => {
     init()
   }, [init])
 
-  // Vòng đời socket + wiring events
+  // Session expired (401 from any API call, e.g. logged in on another device):
+  // gracefully return to the login screen.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      if (useAuthStore.getState().status === 'authed') {
+        useAuthStore.getState().reset()
+        toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+      }
+    }
+    window.addEventListener('wink:unauthorized', onUnauthorized)
+    return () => {
+      window.removeEventListener('wink:unauthorized', onUnauthorized)
+    }
+  }, [])
+
+  // Socket lifecycle + event wiring
   useSocketBridge()
 
   if (status === 'loading') {
@@ -65,6 +83,7 @@ function SplashScreen() {
 
 function AppShell() {
   const [tab, setTab] = useState<TabKey>('chats')
+  const [qrAddUserId, setQrAddUserId] = useState<string | null>(null)
 
   const fetchConversations = useChatStore((s) => s.fetchConversations)
   const fetchFriends = useContactsStore((s) => s.fetchFriends)
@@ -75,13 +94,33 @@ function AppShell() {
   const conversations = useChatStore((s) => s.conversations)
   const incoming = useContactsStore((s) => s.incoming)
 
-  // Load dữ liệu ban đầu
+  // Initial data load
   useEffect(() => {
     fetchConversations()
     fetchFriends()
     fetchRequests()
     fetchNotifications()
   }, [fetchConversations, fetchFriends, fetchRequests, fetchNotifications])
+
+  // Deep link: /?add=<qrToken> opens the add-friend profile sheet
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const add = params.get('add')
+    if (!add) return
+    // Clean the URL so refresh doesn't re-trigger
+    window.history.replaceState({}, '', window.location.pathname)
+    resolveQrText(add)
+      .then((data) => {
+        if (data.isMe) {
+          toast.info('Đây là mã QR của chính bạn')
+        } else {
+          setQrAddUserId(data.user.id)
+        }
+      })
+      .catch(() => {
+        toast.error('Link kết bạn không hợp lệ')
+      })
+  }, [])
 
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === activeId) ?? null,
@@ -94,7 +133,7 @@ function AppShell() {
   )
   const contactsBadge = incoming.length
 
-  // Chuyển tab thì đóng cửa sổ chat
+  // Tab switching closes the chat window
   const switchTab = (next: TabKey) => {
     if (next !== tab && activeId) openConversation(null)
     setTab(next)
@@ -126,10 +165,15 @@ function AppShell() {
           </AnimatePresence>
         </div>
 
-        {/* Chat window trượt phủ toàn khung phone (che tab bar) */}
+        {/* Chat window slides over the whole phone frame (covers the tab bar) */}
         <AnimatePresence>
           {activeConversation && <ChatWindow key={activeConversation.id} conversation={activeConversation} />}
         </AnimatePresence>
+
+        {/* QR deep-link add-friend sheet */}
+        {qrAddUserId && (
+          <UserProfileSheet userId={qrAddUserId} onClose={() => setQrAddUserId(null)} />
+        )}
 
         {/* Bottom tab bar */}
         <TabBar active={tab} onChange={switchTab} chatsBadge={chatsBadge} contactsBadge={contactsBadge} />

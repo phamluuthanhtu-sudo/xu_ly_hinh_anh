@@ -59,7 +59,7 @@ export const useContactsStore = create<ContactsState>((set, get) => ({
     set({ searching: true })
     try {
       const data = await api<{ users: SearchUserDTO[] }>(`/api/users?search=${encodeURIComponent(q)}`)
-      // Bỏ qua kết quả cũ (stale)
+      // Ignore stale results
       if (q === query.trim()) {
         set({ searchResults: data.users, searching: false })
       }

@@ -100,7 +100,7 @@ export const useMomentsStore = create<MomentsState>((set, get) => ({
         ),
       }))
     } catch {
-      // Revert khi thất bại
+      // Revert on failure
       set((s) => ({
         moments: s.moments.map((m) => {
           if (m.id !== id) return m
