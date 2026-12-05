@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     })
 
     const hasMore = messages.length === limit
-    const ordered = [...messages].reverse() // ascending cho hiển thị
+    const ordered = [...messages].reverse() // ascending for display
     let nextCursor: string | null = null
     if (hasMore && messages.length > 0) {
       const oldest = messages[messages.length - 1]
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       data: { lastReadMessageId: message.id },
     })
 
-    // Push realtime cho members online
+    // Push to other online members so they get the message instantly
     const otherMembers = await db.conversationMember.findMany({
       where: { conversationId: id, userId: { not: me.id } },
       select: { userId: true },

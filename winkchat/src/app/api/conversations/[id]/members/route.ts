@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { getSessionUser, unauthorized, badRequest, notifySocket } from '@/lib/auth'
+import { getSessionUser, unauthorized, badRequest } from '@/lib/auth'
+import { notifySocket } from '@/lib/auth'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const me = await getSessionUser(req)

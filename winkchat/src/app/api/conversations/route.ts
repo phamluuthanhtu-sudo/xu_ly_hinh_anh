@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
       const target = await db.user.findUnique({ where: { id: parsed.data.userId } })
       if (!target) return NextResponse.json({ error: 'Không tìm thấy người dùng' }, { status: 404 })
       const conversation = await ensureSingleConversation(me.id, target.id)
-      // Nhắc client của người kia refresh danh sách hội thoại
+      // Nudge the other user's clients to refresh their conversation list
       const { notifySocket } = await import('@/lib/auth')
       await notifySocket('conversation_updated', `user:${target.id}`, { conversationId: conversation.id, reason: 'new_conversation' })
       const conversations = await getConversationsForUser(me.id)
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    // Thông báo members refresh danh sách hội thoại
+    // Notify members to refresh their conversation list
     const { notifySocket } = await import('@/lib/auth')
     for (const u of members) {
       await notifySocket('conversation_updated', `user:${u.id}`, { conversationId: conversation.id, reason: 'added_to_group' })

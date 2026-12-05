@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionUser, unauthorized } from '@/lib/auth'
 
-// DELETE /api/friends/:userId - hủy kết bạn / hủy lời mời theo id NGƯỜI KIA
+// DELETE /api/friends/:userId - unfriend / cancel request by the OTHER USER's id
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const me = await getSessionUser(req)
   if (!me) return unauthorized()

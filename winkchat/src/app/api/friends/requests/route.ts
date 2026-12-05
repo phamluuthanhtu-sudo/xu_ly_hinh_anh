@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
       if (existing.status === 'accepted') return badRequest('Hai bạn đã là bạn bè')
       if (existing.status === 'pending') {
         if (existing.requesterId === me.id) return badRequest('Lời mời đã được gửi trước đó')
-        // Họ đã mời mình - auto accept
+        // They already requested me - auto accept
         const accepted = await db.friendship.update({
           where: { id: existing.id },
           data: { status: 'accepted' },
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
         })
         return NextResponse.json({ friendship: { id: accepted.id, status: 'accepted' }, autoAccepted: true })
       }
-      // đã bị từ chối -> cho mời lại
+      // rejected before -> allow re-request
       const friendship = await db.friendship.update({
         where: { id: existing.id },
         data: { status: 'pending', requesterId: me.id, addresseeId: target.id },
